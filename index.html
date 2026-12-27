@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2410c'/%3E%3Crect x='7' y='9' width='18' height='4' rx='2' fill='white'/%3E%3Crect x='7' y='16' width='11' height='4' rx='2' fill='white' opacity='.75'/%3E%3Crect x='7' y='23' width='5' height='4' rx='2' fill='white' opacity='.5'/%3E%3C/svg%3E">
 <title>注意力地图 · 你的时间花在哪了</title>
 <style>
   :root{
@@ -347,22 +348,24 @@
   // ---- 示例数据（本地生成，不联网） ----
   function demoData(){
     var pools = [
-      ["番剧 / 动画", 41, ["www.bilibili.com", ["【4K】葬送的芙莉莲 第一季 全集","新番速览：本季值得追的 6 部","鬼灭之刃 无限城篇 预告解析","孤独摇滚 名场面剪辑"]]],
-      ["游戏 / 电竞", 18, ["www.bilibili.com", ["TGA 2025 全部奖项汇总","无畏契约手游 版本前瞻","影之刃零 实机演示","手游买量大盘：11 月投放趋势"]]],
-      ["数据分析", 14, ["www.zhihu.com", ["Stata 面板数据固定效应怎么做","因子分析 KMO 与 Bartlett 检验","稳健性检验的四种写法","APA 格式三线表模板"]]],
-      ["游戏攻略", 11, ["wiki.biligame.com", ["新版本 B 点进攻打法","配装推荐：低配也能打","Boss 三阶段机制拆解"]]],
-      ["职场 / 社会", 9, ["www.xiaohongshu.com", ["晋升答辩怎么讲才不空","跳槽窗口期怎么判断","加班与调休的边界"]]],
-      ["健身 / 审美", 7, ["www.xiaohongshu.com", ["减脂期蛋白质怎么算","肩后束训练动作","男士护肤基础流程"]]],
-      ["AI / 大模型", 3, ["github.com", ["Claude 与 GPT 在长文任务上的差异","Agent 工作流的三种范式","用 API 搭一个自己的小工具"]]]
+      ["www.bilibili.com", 41, ["【4K】葬送的芙莉莲 第一季 全集","新番速览：本季值得追的 6 部","鬼灭之刃 无限城篇 预告解析","孤独摇滚 名场面剪辑"]],
+      ["www.bilibili.com", 18, ["TGA 2025 全部奖项汇总","无畏契约手游 版本前瞻","影之刃零 实机演示","手游买量大盘：11 月投放趋势"]],
+      ["www.zhihu.com", 14, ["Stata 面板数据固定效应怎么做","因子分析 KMO 与 Bartlett 检验","稳健性检验的四种写法","APA 格式三线表模板"]],
+      ["wiki.biligame.com", 11, ["新版本 B 点进攻打法","配装推荐：低配也能打","Boss 三阶段机制拆解"]],
+      ["www.xiaohongshu.com", 9, ["晋升答辩怎么讲才不空","跳槽窗口期怎么判断","加班与调休的边界"]],
+      ["www.xiaohongshu.com", 7, ["减脂期蛋白质怎么算","肩后束训练动作","男士护肤基础流程"]],
+      ["github.com", 3, ["Claude 与 GPT 在长文任务上的差异","Agent 工作流的三种范式","用 API 搭一个自己的小工具"]]
     ];
     var items = [], now = Date.now(), seed = 7;
     function rnd(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
     pools.forEach(function(p){
-      for (var i=0;i<p[1];i++){
+      var host = p[0], n = p[1], titles = p[2];
+      for (var i=0;i<n;i++){
+        var t = titles[i % titles.length];
         items.push({
           ts: Math.floor((now - rnd()*100*86400e3)/1000),
-          url: "https://" + p[2] + "/item/" + encodeURIComponent(p[3][i % p[3].length]) + "/" + i,
-          title: p[3][i % p[3].length]
+          url: "https://" + host + "/item/" + encodeURIComponent(t) + "/" + i,
+          title: t
         });
       }
     });
@@ -415,6 +418,7 @@
 </script>
 </body>
 </html>
+
 
 
 
