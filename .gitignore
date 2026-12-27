@@ -1,3 +1,6 @@
 node_modules/
 import/
 .DS_Store
+_*.png
+_*.html
+_*.mjs
