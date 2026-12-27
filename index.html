@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>注意力地图 · 你的时间花在哪了</title>
+<style>
+  :root{
+    --bg:#fbfaf8; --fg:#1b1b1a; --muted:#6f6b66; --line:#e6e2dc;
+    --ink:#2b2a28; --accent:#c2410c; --calm:#0f766e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg)}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:56px 22px 96px}
+  header h1{font-size:30px;line-height:1.25;margin:0 0 10px;letter-spacing:-.4px}
+  header p{margin:0;color:var(--muted);font-size:15px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--calm);
+    border:1px solid #cfe6e2;background:#f2faf8;border-radius:999px;padding:3px 10px;margin-top:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:26px}
+  .drop{border:1.5px dashed #d8d2c9;border-radius:14px;padding:34px 22px;text-align:center;cursor:pointer;
+    transition:.15s;background:#fff}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#fffaf7}
+  .drop strong{display:block;font-size:16px;margin-bottom:6px}
+  .drop span{color:var(--muted);font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  button{font:inherit;font-size:13px;border-radius:9px;padding:8px 14px;cursor:pointer;border:1px solid var(--line);
+    background:#fff;color:var(--fg)}
+  button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button.ghost{background:transparent;border-color:transparent;color:var(--muted);text-decoration:underline}
+  h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:600}
+  .verdict{font-size:19px;line-height:1.55;margin:0}
+  .verdict b{font-variant-numeric:tabular-nums}
+  .sub{color:var(--muted);font-size:14px;margin:10px 0 0}
+  .bars{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+  .bar-row{display:grid;grid-template-columns:96px 1fr 88px;gap:12px;align-items:center;font-size:14px}
+  .bar-row .label{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .track{background:#f2efea;border-radius:4px;height:22px;position:relative;overflow:hidden}
+  .fill{height:100%;border-radius:4px;background:#c9c4bc;transition:width .5s ease}
+  .fill.top{background:var(--accent)}
+  .fill.calm{background:var(--calm)}
+  .val{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 4px;border-bottom:1px solid #f0ece6}
+  th{color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .hint{color:var(--muted);font-size:13px;margin-top:14px}
+  .err{background:#fff5f2;border:1px solid #f3d5c9;color:#8a3413;border-radius:10px;padding:12px 14px;font-size:14px;margin-top:14px}
+  footer{margin-top:56px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:18px}
+  footer code{background:#f2efea;padding:1px 5px;border-radius:4px;font-size:12px}
+  .hidden{display:none!important}
+  @media(max-width:560px){
+    .wrap{padding:36px 16px 72px}
+    header h1{font-size:24px}
+    .bar-row{grid-template-columns:74px 1fr 62px;gap:8px;font-size:13px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>注意力地图</h1>
+  <p>把你导出的浏览器历史，变成一张图和一句话。只回答一个问题：我把时间花在哪了。</p>
+  <div class="badge">● 数据不出本机 · 不上传 · 关掉页面即消失</div>
+</header>
+
+<section class="card" id="inputCard">
+  <div class="drop" id="drop">
+    <strong>把历史文件拖进来</strong>
+    <span>支持 taste-scan 导出的 .json，或 .csv（列：ts,url,title）· 也可以点这里选文件</span>
+    <input type="file" id="file" accept=".json,.csv,.txt" class="hidden">
+  </div>
+  <div class="row">
+    <button class="primary" id="demoBtn">没有数据？看示例</button>
+    <button class="ghost" id="howBtn">怎么拿到我的历史？</button>
+  </div>
+  <div id="how" class="hint hidden">
+    用本仓库的 <code>taste-scan.mjs</code> 在本地跑一次，会在 <code>import/</code> 下生成
+    <code>scan-日期.json</code>，把这个文件拖进来即可。整个过程不联网。
+  </div>
+  <div id="err" class="err hidden"></div>
+</section>
+
+<section id="result" class="hidden">
+
+  <div class="card">
+    <h2>一句话</h2>
+    <p class="verdict" id="verdict"></p>
+    <p class="sub" id="sub"></p>
+  </div>
+
+  <div class="card">
+    <h2>能识别的部分</h2>
+    <div class="bars" id="bars"></div>
+    <p class="hint" id="barNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>最常去的地方</h2>
+    <table>
+      <thead><tr><th>域名</th><th class="num">次数</th><th class="num">占比</th></tr></thead>
+      <tbody id="domains"></tbody>
+    </table>
+  </div>
+
+  <div class="row" style="margin-top:22px">
+    <button id="againBtn">换一份数据</button>
+    <button class="ghost" id="clearBtn">清空（不留任何数据）</button>
+  </div>
+</section>
+
+<footer>
+  v0.1 · 全部计算在你自己的浏览器里完成，没有任何请求发出去。<br>
+  分类是关键词规则、每条记录只归一类，规则写在页面源码里，看得懂就能改。
+</footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- 分类规则：先命中先归属（一条记录只进一个桶），顺序即优先级 ----
+  var RULES = [
+    ["AI / 大模型",  /openai|chatgpt|claude|gpt|llm|大模型|prompt|agent|智能体|anthropic|gemini|copilot|huggingface|diffusion|midjourney|stable ?diffusion|sora|模型微调|rag/i],
+    ["数据分析",     /stata|spss|pandas|numpy|数据透视|回归分析|因子分析|稳健性|显著性|apa|统计学|计量经济|sql/i],
+    ["番剧 / 动画",  /番剧|新番|动画|动漫|anime|bangumi|剧场版|ova|oad|国创|国漫|鬼灭|咒术|进击的巨人|芙莉莲|孤独摇滚|间谍过家家|电锯人|葬送的|jojo|jo5|飙马野郎|第\d+集|第[一二三四五六七八九十]+集|全集|合集|中字|超清|名场面|mad|pv解析|预告解析/i],
+    ["游戏攻略",     /攻略|wiki|配装|build|tier ?list|强度榜|速通|打法|出装|天赋|模拟器|boss|怎么打/i],
+    ["游戏 / 电竞",  /游戏|手游|端游|steam|ps5|switch|xbox|tga|版号|买量|发行|电竞|无畏契约|valorant|影之刃|黑神话|版本前瞻/i],
+    ["职场 / 社会",  /职场|面试|简历|汇报|okr|kpi|晋升|跳槽|加班|劳动法|社保|公积金|房价|考研|考公|裁员/i],
+    ["健身 / 审美",  /健身|减脂|增肌|蛋白|训练|拉伸|穿搭|护肤|香水|发型|体检|睡眠|体态/i]
+  ];
+  var OTHER = "其他 / 没归类";
+
+  function categorize(item){
+    var hay = (item.title || "") + " " + (item.url || "");
+    for (var i=0;i<RULES.length;i++){
+      if (RULES[i][1].test(hay)) return RULES[i][0];
+    }
+    return OTHER;
+  }
+
+  function domainOf(url){
+    try{
+      var u = new URL(url);
+      return u.hostname.replace(/^www\./,"");
+    }catch(e){
+      return "";
+    }
+  }
+
+  // ---- 解析：兼容 {items:[...]} / 纯数组 / CSV ----
+  function parse(raw){
+    var t = raw.replace(/^\uFEFF/,"").trim();
+    if (!t) throw new Error("文件是空的。");
+
+    if (t[0] === "{" || t[0] === "["){
+      var data;
+      try { data = JSON.parse(t); } catch(e){ throw new Error("JSON 格式不对，无法解析。"); }
+      var arr = Array.isArray(data) ? data
+              : (Array.isArray(data.items) ? data.items
+              : (Array.isArray(data.history) ? data.history : null));
+      if (!arr) throw new Error("这个 JSON 里没找到记录数组（需要 items / history 字段，或直接是一个数组）。");
+      return { items: arr.map(norm), meta: data };
+    }
+
+    // CSV
+    var lines = t.split(/\r?\n/).filter(function(l){return l.trim();});
+    if (lines.length < 2) throw new Error("CSV 至少需要表头和一行数据。");
+    var head = splitCsvLine(lines[0]).map(function(h){return h.trim().toLowerCase();});
+    var iTs = head.indexOf("ts"), iUrl = head.indexOf("url"), iTitle = head.indexOf("title");
+    if (iTs < 0) iTs = head.findIndex(function(h){return /time|date|ts/.test(h);});
+    if (iUrl < 0) iUrl = head.findIndex(function(h){return /url|link/.test(h);});
+    if (iTitle < 0) iTitle = head.findIndex(function(h){return /title|name/.test(h);});
+    if (iUrl < 0) throw new Error("CSV 里找不到 url 列。");
+    var out = [];
+    for (var i=1;i<lines.length;i++){
+      var c = splitCsvLine(lines[i]);
+      out.push(norm({ ts:c[iTs], url:c[iUrl], title:iTitle>=0?c[iTitle]:"" }));
+    }
+    return { items: out, meta: {} };
+  }
+
+  function splitCsvLine(line){
+    var res = [], cur = "", q = false;
+    for (var i=0;i<line.length;i++){
+      var ch = line[i];
+      if (ch === '"'){
+        if (q && line[i+1] === '"'){ cur += '"'; i++; }
+        else q = !q;
+      } else if (ch === "," && !q){ res.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    res.push(cur);
+    return res;
+  }
+
+  function toSeconds(v){
+    v = Number(v || 0);
+    if (!v) return 0;
+    return v > 1e11 ? Math.round(v / 1000) : Math.round(v); // 毫秒与秒都吃
+  }
+
+  function norm(o){
+    return {
+      ts: toSeconds(o.ts || o.time || o.timestamp || o.lastVisitTime || 0),
+      url: String(o.url || o.link || ""),
+      title: String(o.title || o.name || "")
+    };
+  }
+
+  // ---- 统计 ----
+  function analyze(items){
+    var valid = items.filter(function(x){ return x.url && /^https?:/i.test(x.url); });
+    if (!valid.length) throw new Error("没有可用的 http/https 记录，检查一下文件内容。");
+
+    var counts = {}, total = 0;
+    RULES.forEach(function(r){ counts[r[0]] = 0; });
+    counts[OTHER] = 0;
+    var domMap = {};
+    valid.forEach(function(it){
+      counts[categorize(it)]++;
+      var d = domainOf(it.url);
+      if (d) domMap[d] = (domMap[d]||0) + 1;
+    });
+    total = valid.length;
+
+    var series = Object.keys(counts).map(function(k){ return {name:k, n:counts[k]}; })
+      .filter(function(s){ return s.n > 0; })
+      .sort(function(a,b){
+        if (a.name === OTHER) return 1;          // 没归类永远排最后
+        if (b.name === OTHER) return -1;
+        return b.n - a.n;
+      });
+
+    var maxHit = series[0] ? series[0].n : 0;
+    var doms = Object.keys(domMap).map(function(k){ return {d:k, n:domMap[k]}; })
+      .sort(function(a,b){ return b.n - a.n; }).slice(0,10);
+
+    var span = 0;
+    var ts = valid.map(function(x){return x.ts;}).filter(function(x){return x>0;});
+    if (ts.length > 1){
+      var lo = Math.min.apply(null, ts), hi = Math.max.apply(null, ts);
+      span = Math.max(1, Math.round((hi - lo) / 86400));
+    }
+
+    return { total: valid.length, hits: total, series: series, maxHit: maxHit, doms: doms,
+             span: span, matched: series.filter(function(s){return s.n>0;}).length };
+  }
+
+  // ---- 渲染 ----
+  function fmtPct(n, d){ return d ? (Math.round(n / d * 1000) / 10) + "%" : "0%"; }
+
+  function render(r){
+    var named = r.series.filter(function(s){ return s.name !== OTHER; });
+    var other = r.series.filter(function(s){ return s.name === OTHER; })[0];
+    var top = named[0] || r.series[0];
+    var ai = r.series.filter(function(s){ return s.name.indexOf("AI")===0; })[0];
+    var spanTxt = r.span ? (r.span + " 天") : "这段时间";
+
+    var leadDom = r.doms[0];
+    var verdict = "这" + spanTxt + "你打开了 <b>" + r.total + "</b> 个页面";
+    if (leadDom) verdict += "，其中 <b>" + escapeHtml(leadDom.d) + "</b> 占 <b>" + fmtPct(leadDom.n, r.total) + "</b>（" + leadDom.n + " 次）";
+    verdict += "。按关键词看，最重的一块是 <b>" + top.name + "</b>（" + top.n + " 次）";
+    if (ai && ai.n > 0 && top.n > 0 && top.name.indexOf("AI") !== 0){
+      verdict += "，和 <b>" + ai.name + "</b>（" + ai.n + " 次）比是 <b>" + Math.round(top.n / ai.n) + ":1</b>";
+    }
+    verdict += "。";
+    document.getElementById("verdict").innerHTML = verdict;
+
+    var sub = "每条记录只归一类（顺序：AI → 数据分析 → 番剧 → 攻略 → 游戏 → 职场 → 健身 → 其他），各类相加正好等于页面数。";
+    if (other && other.n / r.total > 0.25){
+      sub += " 另有 " + fmtPct(other.n, r.total) + " 没被规则覆盖——关键词规则就写在页面源码里，改一行就能收紧。";
+    }
+    document.getElementById("sub").textContent = sub;
+
+    var bars = document.getElementById("bars");
+    bars.innerHTML = "";
+    r.series.forEach(function(s, i){
+      var row = document.createElement("div");
+      row.className = "bar-row";
+      var pct = r.maxHit ? Math.max(1.2, s.n / r.maxHit * 100) : 0;
+      var fillClass = "fill";
+      if (i === 0 && s.n > 0) fillClass += " top";
+      else if (s.name.indexOf("AI") === 0) fillClass += " calm";
+      row.innerHTML =
+        '<div class="label" title="' + s.name + '">' + s.name + '</div>' +
+        '<div class="track"><div class="' + fillClass + '" style="width:' + pct + '%"></div></div>' +
+        '<div class="val">' + s.n + ' · ' + fmtPct(s.n, r.total) + '</div>';
+      bars.appendChild(row);
+    });
+
+    document.getElementById("barNote").textContent =
+      "条形长度按各自数量相对最大值缩放；右侧百分比是占全部页面的比例。";
+
+    var tb = document.getElementById("domains");
+    tb.innerHTML = "";
+    r.doms.forEach(function(d){
+      var tr = document.createElement("tr");
+      tr.innerHTML = '<td>' + escapeHtml(d.d) + '</td><td class="num">' + d.n +
+                     '</td><td class="num">' + fmtPct(d.n, r.total) + '</td>';
+      tb.appendChild(tr);
+    });
+
+    document.getElementById("result").classList.remove("hidden");
+    document.getElementById("result").scrollIntoView({behavior:"smooth", block:"start"});
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function fail(msg){
+    var e = document.getElementById("err");
+    e.textContent = msg;
+    e.classList.remove("hidden");
+  }
+  function clearErr(){ document.getElementById("err").classList.add("hidden"); }
+
+  function handleText(text){
+    clearErr();
+    try{
+      var parsed = parse(text);
+      if (!parsed.items.length) throw new Error("解析成功，但里面一条记录都没有。");
+      var r = analyze(parsed.items);
+      render(r);
+    }catch(err){
+      fail("没读懂这个文件：" + err.message);
+    }
+  }
+
+  function handleFile(f){
+    if (!f) return;
+    if (f.size > 40 * 1024 * 1024){ fail("文件超过 40MB，先按时间范围裁一下再试。"); return; }
+    var fr = new FileReader();
+    fr.onload = function(){ handleText(String(fr.result)); };
+    fr.onerror = function(){ fail("读取文件失败。"); };
+    fr.readAsText(f);
+  }
+
+  // ---- 示例数据（本地生成，不联网） ----
+  function demoData(){
+    var pools = [
+      ["番剧 / 动画", 41, ["www.bilibili.com", ["【4K】葬送的芙莉莲 第一季 全集","新番速览：本季值得追的 6 部","鬼灭之刃 无限城篇 预告解析","孤独摇滚 名场面剪辑"]]],
+      ["游戏 / 电竞", 18, ["www.bilibili.com", ["TGA 2025 全部奖项汇总","无畏契约手游 版本前瞻","影之刃零 实机演示","手游买量大盘：11 月投放趋势"]]],
+      ["数据分析", 14, ["www.zhihu.com", ["Stata 面板数据固定效应怎么做","因子分析 KMO 与 Bartlett 检验","稳健性检验的四种写法","APA 格式三线表模板"]]],
+      ["游戏攻略", 11, ["wiki.biligame.com", ["新版本 B 点进攻打法","配装推荐：低配也能打","Boss 三阶段机制拆解"]]],
+      ["职场 / 社会", 9, ["www.xiaohongshu.com", ["晋升答辩怎么讲才不空","跳槽窗口期怎么判断","加班与调休的边界"]]],
+      ["健身 / 审美", 7, ["www.xiaohongshu.com", ["减脂期蛋白质怎么算","肩后束训练动作","男士护肤基础流程"]]],
+      ["AI / 大模型", 3, ["github.com", ["Claude 与 GPT 在长文任务上的差异","Agent 工作流的三种范式","用 API 搭一个自己的小工具"]]]
+    ];
+    var items = [], now = Date.now(), seed = 7;
+    function rnd(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    pools.forEach(function(p){
+      for (var i=0;i<p[1];i++){
+        items.push({
+          ts: Math.floor((now - rnd()*100*86400e3)/1000),
+          url: "https://" + p[2] + "/item/" + encodeURIComponent(p[3][i % p[3].length]) + "/" + i,
+          title: p[3][i % p[3].length]
+        });
+      }
+    });
+    return { items: items };
+  }
+
+  // ---- 事件绑定 ----
+  var drop = document.getElementById("drop");
+  var fileInput = document.getElementById("file");
+
+  drop.addEventListener("click", function(){ fileInput.click(); });
+  fileInput.addEventListener("change", function(e){ handleFile(e.target.files[0]); });
+
+  ["dragenter","dragover"].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); });
+  });
+  ["dragleave","drop"].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); });
+  });
+  drop.addEventListener("drop", function(e){
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    handleFile(f);
+  });
+
+  document.getElementById("demoBtn").addEventListener("click", function(){
+    handleText(JSON.stringify(demoData()));
+  });
+
+  document.getElementById("howBtn").addEventListener("click", function(){
+    document.getElementById("how").classList.toggle("hidden");
+  });
+
+  document.getElementById("againBtn").addEventListener("click", function(){
+    document.getElementById("result").classList.add("hidden");
+    fileInput.value = "";
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", function(){
+    document.getElementById("result").classList.add("hidden");
+    document.getElementById("bars").innerHTML = "";
+    document.getElementById("domains").innerHTML = "";
+    document.getElementById("verdict").innerHTML = "";
+    fileInput.value = "";
+    clearErr();
+  });
+
+  if (location.hash === "#demo") handleText(JSON.stringify(demoData()));
+})();
+</script>
+</body>
+</html>
+
+
+
